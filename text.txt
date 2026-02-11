@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Angelico 365 Discipline Pro</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #0f172a;
+    color: white;
+    text-align: center;
+    padding: 20px;
+}
+h1 { margin-bottom: 5px; }
+.date { margin-bottom: 20px; font-size: 18px; color: #94a3b8; }
+.card {
+    background: #1e293b;
+    padding: 20px;
+    border-radius: 12px;
+    margin: 10px auto;
+    max-width: 400px;
+}
+input[type="checkbox"] {
+    transform: scale(1.4);
+    margin-right: 10px;
+}
+button {
+    margin: 10px 5px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: none;
+    background: #22c55e;
+    color: black;
+    font-weight: bold;
+    cursor: pointer;
+}
+.stats { margin-top: 20px; color: #22c55e; }
+.warning { color: #f87171; margin-top: 10px; }
+.heatmap {
+    display: grid;
+    grid-template-columns: repeat(30, 10px);
+    gap: 4px;
+    justify-content: center;
+    margin-top: 20px;
+}
+.square {
+    width: 10px;
+    height: 10px;
+    background: #1e293b;
+}
+.full { background: #22c55e; }
+.partial { background: #3b82f6; }
+</style>
+</head>
+<body>
+
+<h1>Angelico 365 Discipline</h1>
+<div class="date" id="today"></div>
+
+<div class="card">
+<label><input type="checkbox" id="move"> Move Body (20 min)</label><br><br>
+<label><input type="checkbox" id="education"> Education (30 min)</label><br><br>
+<label><input type="checkbox" id="hobby"> Hobby (15–30 min)</label><br><br>
+<label><input type="checkbox" id="mental"> Mental Reset (5 min)</label>
+</div>
+
+<button onclick="saveDay()">Lock In Today</button>
+<button onclick="exportData()">Export</button>
+<input type="file" id="importFile" onchange="importData(event)" style="display:none"/>
+<button onclick="document.getElementById('importFile').click()">Import</button>
+
+<div class="stats" id="stats"></div>
+<div class="warning" id="warning"></div>
+<div class="heatmap" id="heatmap"></div>
+
+<script>
+const today = new Date().toISOString().split('T')[0];
+document.getElementById("today").innerText = "Date: " + today;
+
+const checkboxes = ["move", "education", "hobby", "mental"];
+
+function loadDay() {
+    const data = JSON.parse(localStorage.getItem(today));
+    if (data) {
+        checkboxes.forEach(id => {
+            document.getElementById(id).checked = data[id];
+        });
+    }
+}
+
+function saveDay() {
+    let data = {};
+    checkboxes.forEach(id => {
+        data[id] = document.getElementById(id).checked;
+    });
+    localStorage.setItem(today, JSON.stringify(data));
+    updateAll();
+    alert("Day Locked In.");
+}
+
+function getAllDays() {
+    let days = {};
+    for (let key in localStorage) {
+        if (key.match(/^\d{4}-\d{2}-\d{2}$/)) {
+            days[key] = JSON.parse(localStorage.getItem(key));
+        }
+    }
+    return days;
+}
+
+function updateAll() {
+    updateStats();
+    updateHeatmap();
+    updateStreak();
+}
+
+function updateStats() {
+    const days = getAllDays();
+    let fullDays = 0;
+    let total = Object.keys(days).length;
+
+    for (let key in days) {
+        let d = days[key];
+        if (d.move && d.education && d.hobby && d.mental) fullDays++;
+    }
+
+    let percent = Math.round((fullDays / 365) * 100);
+
+    document.getElementById("stats").innerText =
+        "Full Discipline Days: " + fullDays + 
+        " | Year Progress: " + percent + "%";
+}
+
+function updateHeatmap() {
+    const container = document.getElementById("heatmap");
+    container.innerHTML = "";
+    const days = getAllDays();
+
+    Object.keys(days).sort().forEach(date => {
+        let d = days[date];
+        let square = document.createElement("div");
+        square.classList.add("square");
+
+        if (d.move && d.education && d.hobby && d.mental) {
+            square.classList.add("full");
+        } else if (d.move || d.education || d.hobby || d.mental) {
+            square.classList.add("partial");
+        }
+
+        container.appendChild(square);
+    });
+}
+
+function updateStreak() {
+    const days = getAllDays();
+    const sorted = Object.keys(days).sort();
+    let currentStreak = 0;
+    let longest = 0;
+    let temp = 0;
+
+    sorted.forEach(date => {
+        let d = days[date];
+        if (d.move && d.education && d.hobby && d.mental) {
+            temp++;
+            longest = Math.max(longest, temp);
+        } else {
+            temp = 0;
+        }
+    });
+
+    currentStreak = temp;
+
+    document.getElementById("stats").innerText +=
+        " | Current Streak: " + currentStreak +
+        " | Longest: " + longest;
+
+    if (currentStreak === 0 && sorted.length > 1) {
+        document.getElementById("warning").innerText =
+            "Never Miss Twice.";
+    } else {
+        document.getElementById("warning").innerText = "";
+    }
+}
+
+function exportData() {
+    const data = JSON.stringify(localStorage);
+    const blob = new Blob([data], {type: "application/json"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "angelico-discipline-backup.json";
+    link.click();
+}
+
+function importData(event) {
+    const file = event.target.files[0];
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const data = JSON.parse(e.target.result);
+        for (let key in data) {
+            localStorage.setItem(key, data[key]);
+        }
+        updateAll();
+    };
+    reader.readAsText(file);
+}
+
+loadDay();
+updateAll();
+</script>
+
+</body>
+</html>
